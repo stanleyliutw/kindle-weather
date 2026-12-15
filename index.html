@@ -20,11 +20,89 @@ svg{width:3.3em;height:3.3em}
 .screen svg{width:3.85em;height:3.85em}
 .screen{width:95%}
 footer{font-size:.69em}
+nav{display:flex;margin-bottom:.45em}
+nav button{width:33.33%;border:0;border-bottom:3px solid black;padding:.28em 0}
+#wake{font-size:.84em;border-left:1px solid}
+.selected,#month .today{background:black;color:white}
+#month{display:none;text-align:center}
+.calendar #month{display:block}
+.calendar header,.calendar #panel,.calendar footer{display:none}
+#month h1{font-size:1.6em;margin:.36em 0}
+#month table{table-layout:fixed}
+#month td{font:bold 1.2em/1.7 Arial;padding:.24em 0}
+#month td:first-child,#month td:last-child{border-left:1px solid;border-right:1px solid}
+#month button{margin:.65em .2em 0}
+#month .today{outline:2px solid black;outline-offset:-2px}
+#now{font-size:.85em;margin-top:.65em}
 </style>
+<nav><button id="weatherTab" class="selected" onclick="tab(false)">北屯天氣</button><button id="calendarTab" onclick="tab(true)">日曆</button><button id="wake" onclick="toggleWake()">保持喚醒</button></nav>
+<div id="month">
+<h1 id="label"></h1><table id="grid"></table>
+<button onclick="moveMonth(-1)">上個月</button><button onclick="moveMonth(0)">今天</button><button onclick="moveMonth(1)">下個月</button>
+<div id="now"></div></div>
 <header><span id="date"></span>臺中市　北屯區</header>
 <div id="panel"></div><footer><span id="controls" style="float:none"><button id="mode">全螢幕</button><button onclick="location.reload()">更新</button>　</span><a href="https://open-meteo.com/">Open-Meteo</a>　<span style="float:none" id="msg">正在讀取天氣…</span><span id="hint"></span></footer>
 <script>
 function el(id){return document.getElementById(id)}
+var lock=null,want=false,pending=false
+function wakeLabel(s){el('wake').textContent=s}
+function rejected(){pending=false;want=false;wakeLabel('未獲准・重試')}
+function requestWake(){
+if(!want||pending||lock||document.hidden)return
+pending=true;wakeLabel('請求中')
+try{navigator.wakeLock.request('screen').then(function(token){
+pending=false;lock=token;wakeLabel('已請求喚醒')
+token.addEventListener('release',function(){
+if(lock!==token)return
+lock=null
+if(!document.hidden)want=false
+wakeLabel(want?'已暫停':'保持喚醒')
+})
+},rejected)}catch(e){rejected()}
+}
+function toggleWake(){
+if(!navigator.wakeLock||!navigator.wakeLock.request){wakeLabel('不支援常亮');return}
+if(pending)return
+if(lock){want=false;lock.release();return}
+want=true;requestWake()
+}
+document.addEventListener('visibilitychange',function(){
+if(!document.hidden){requestWake();load()}
+})
+var cursor=null,week='日一二三四五六',lastDay=''
+function taipei(){return new Date(Date.now()+28800000)}
+function tab(calendar){
+root.className=calendar?'calendar':''
+el('weatherTab').className=calendar?'':'selected'
+el('calendarTab').className=calendar?'selected':''
+if(calendar)drawMonth()
+fit();window.scrollTo(0,0)
+}
+function moveMonth(step){
+var d=cursor||taipei()
+cursor=step?new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+step,1)):null
+drawMonth();fit()
+}
+function drawMonth(){
+var n=taipei(),d=cursor||n,y=d.getUTCFullYear(),m=d.getUTCMonth()
+var first=new Date(Date.UTC(y,m,1)).getUTCDay(),days=new Date(Date.UTC(y,m+1,0)).getUTCDate()
+var html='<tr>',i
+for(i=0;i<7;i++)html+='<th>'+week[i]+'</th>'
+html+='</tr>'
+for(i=0;i<Math.ceil((days+first)/7)*7;i++){
+var a=i-first+1,today=y===n.getUTCFullYear()&&m===n.getUTCMonth()&&a===n.getUTCDate()
+if(i%7===0)html+='<tr>'
+html+=(today?'<td class="today" aria-current="date">':'<td>')+(a>0&&a<=days?a:'')+'</td>'
+if(i%7===6)html+='</tr>'
+}
+el('grid').innerHTML=html
+el('label').textContent=y+' 年 '+(m+1)+' 月'
+el('now').textContent='今天　'+(n.getUTCMonth()+1)+' 月 '+n.getUTCDate()+' 日　星期'+week[n.getUTCDay()]
+lastDay=n.toISOString().slice(0,10)
+}
+function checkDay(){if(root.className==='calendar'&&lastDay!==taipei().toISOString().slice(0,10)){drawMonth();fit()}}
+setInterval(checkDay,60000)
+document.addEventListener('visibilitychange',checkDay)
 function sky(n){return n===0?'晴':n<3?'晴時多雲':n===3?'陰':n<50?'霧':n<60?'毛毛雨':n<70?'雨':n<80?'雪':n<85?'陣雨':n<90?'陣雪':'雷雨'}
 function deg(v){return v==null?'—':Math.round(v)+'°'}
 
