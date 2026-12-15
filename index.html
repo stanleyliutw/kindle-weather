@@ -1,19 +1,39 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>北屯｜天氣</title>
-<style>body{margin:3% auto;width:92%;max-width:610px;font:bold 4vw/1.6 sans-serif;color:black;background:white}@media(min-width:660px){body{font-size:26px}}header{border-bottom:.2em solid;padding-bottom:.35em}span{float:right}section{text-align:center;padding:.45em 0}strong{font: bold 3.7em/1.2 Arial;letter-spacing:-.06em;vertical-align:middle}b{font-size:1.45em}table{width:100%;text-align:center;border-collapse:collapse}td{border-bottom:1px solid;padding:.32em 0}th{background:black;color:white;padding:.2em}footer{font-size:.73em;margin-top:1em}a,button{color:black}button{background:white;border:2px solid;font:inherit}</style>
+<style>body{margin:3% auto;width:92%;max-width:1020px;font:bold 4vw/1.6 sans-serif;color:black;background:white}@media(min-width:660px){body{font-size:26px}}header{border-bottom:.2em solid;padding-bottom:.35em}span{float:right}section{text-align:center;padding:.45em 0}strong{font: bold 3.7em/1.2 Arial;letter-spacing:-.06em;vertical-align:middle}b{font-size:1.45em}table{width:100%;text-align:center;border-collapse:collapse}td{border-bottom:1px solid;padding:.32em 0}th{background:black;color:white;padding:.2em}footer{font-size:.73em;margin-top:1em}a,button{color:black}button{background:white;border:2px solid;font:inherit}
+body{margin:1.2vh auto;line-height:1.33;-webkit-text-size-adjust:100%}
+header{padding-bottom:.16em}section{padding:.22em 0;line-height:1.38}
+strong{line-height:1.05}td{padding:.26em 0}th{padding:.14em}
+footer{margin-top:.5em;text-align:center;font-size:.76em}
+button{padding:.22em .55em}#msg{display:inline}
+svg{width:2.8em;height:2.8em;vertical-align:middle;margin-right:.65em}
+@media(max-aspect-ratio:4/5){td{padding:.36em 0}}
+</style>
 <header><span id="date"></span>臺中市　北屯區</header>
-<div id="panel"></div><footer><button onclick="location.reload()">重新整理</button>　<a href="https://open-meteo.com/">Open-Meteo</a>　每 15 分鐘更新<p id="msg">正在讀取天氣…</p></footer>
+<div id="panel"></div><footer><button onclick="location.reload()">重新整理</button>　<a href="https://open-meteo.com/">Open-Meteo</a>　<span style="float:none" id="msg">正在讀取天氣…</span></footer>
 <script>
 function el(id){return document.getElementById(id)}
 function sky(n){return n===0?'晴':n<3?'晴時多雲':n===3?'陰':n<50?'霧':n<60?'毛毛雨':n<70?'雨':n<80?'雪':n<85?'陣雨':n<90?'陣雪':'雷雨'}
 function deg(v){return v==null?'—':Math.round(v)+'°'}
+
+function icon(n){
+var sun='<circle cx="24" cy="24" r="10"/><path d="M24 2v6m0 32v6M2 24h6m32 0h6M8 8l5 5m22 22 5 5M8 40l5-5m22-22 5-5"/>'
+var cloud='<path d="M12 31a9 9 0 0 1 0-18 12 12 0 0 1 23 2 8 8 0 0 1 0 16Z"/>'
+return '<svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="black" stroke-width="3.5" stroke-linecap="round">'+(n===0?sun:cloud+(n>=50?'<path d="M15 36l-3 7m14-7-3 7m14-7-3 7"/>':n>=45?'<path d="M8 38h32M14 44h20"/>':''))+'</svg>'
+}
+function fit(){
+var b=document.body,basis=Math.min(44,window.innerWidth*.04)
+b.style.fontSize=basis+'px'
+for(var i=0;i<12 && b.offsetHeight>window.innerHeight*.96;i++)b.style.fontSize=(basis*=.97)+'px'
+}
+window.addEventListener('resize',fit)
 function show(data){
-var c=data.current,d=data.daily,t=c.time,s='<section><strong>'+deg(c.temperature_2m)+'</strong>　<b>'+sky(c.weather_code)+'</b><br>體感 '+deg(c.apparent_temperature)+'　濕度 '+c.relative_humidity_2m+'%<br>日出 '+d.sunrise[0].slice(-5)+'　日落 '+d.sunset[0].slice(-5)+'</section><table><tr><th>日期<th>天氣<th>低溫<th>高溫<th>降雨率'
+var c=data.current,d=data.daily,t=c.time,s='<section>'+icon(c.weather_code)+'<strong>'+deg(c.temperature_2m)+'</strong>　<b>'+sky(c.weather_code)+'</b><br>體感 '+deg(c.apparent_temperature)+'　濕度 '+c.relative_humidity_2m+'%<br>日出 '+d.sunrise[0].slice(-5)+'　日落 '+d.sunset[0].slice(-5)+'</section><table><tr><th>日期<th>天氣<th>低溫<th>高溫<th>最高降雨率'
 for(var i=0;i<6;i++){
 var v=d.precipitation_probability_max[i]
 s+='<tr><td>'+(i?'週'+'日一二三四五六'[new Date(d.time[i]+'T00:00:00Z').getUTCDay()]:'今天')+'<td>'+sky(d.weather_code[i])+'<td>'+deg(d.temperature_2m_min[i])+'<td>'+deg(d.temperature_2m_max[i])+'<td>'+(v==null?'—':v+'%')}
 el('date').innerHTML=t.slice(5,10).replace('-',' / ')
 el('panel').innerHTML=s+'</table>'
-el('msg').innerHTML='臺灣時間 '+t.slice(-5)+'　降雨率為每日最高值'
+el('msg').innerHTML='資料 '+t.slice(-5)+'　每15分更新';fit()
 }
 function fail(){el('msg').innerHTML='更新失敗，畫面可能已過期。請確認網路後重新整理。'}
 function load(){
@@ -22,5 +42,5 @@ x.open('GET','https://api.open-meteo.com/v1/forecast?latitude=24.1827&longitude=
 x.timeout=20000;x.onerror=x.ontimeout=fail
 x.onload=function(){try{show(JSON.parse(x.responseText))}catch(e){fail()}}
 x.send()}
-load();setInterval(load,900000)
+window.scrollTo(0,0);load();setInterval(load,900000)
 </script></html>
