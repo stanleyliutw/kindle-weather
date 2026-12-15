@@ -7,9 +7,22 @@ footer{margin-top:.5em;text-align:center;font-size:.76em}
 button{padding:.22em .55em}#msg{display:inline}
 svg{width:2.8em;height:2.8em;vertical-align:middle;margin-right:.65em}
 @media(max-aspect-ratio:4/5){td{padding:.36em 0}}
+html{scrollbar-width:none;background:white}
+::-webkit-scrollbar{display:none}
+#panel,header,button{cursor:pointer}
+strong{font-size:4.15em}
+svg{width:3.3em;height:3.3em}
+#mode{background:black;color:white;border-color:black;margin-right:.6em}
+#hint{display:none}
+.screen #controls{display:none}
+.screen #hint{display:inline;float:none}
+.screen strong{font-size:4.7em}
+.screen svg{width:3.85em;height:3.85em}
+.screen{width:95%}
+footer{font-size:.69em}
 </style>
 <header><span id="date"></span>臺中市　北屯區</header>
-<div id="panel"></div><footer><button onclick="location.reload()">重新整理</button>　<a href="https://open-meteo.com/">Open-Meteo</a>　<span style="float:none" id="msg">正在讀取天氣…</span></footer>
+<div id="panel"></div><footer><span id="controls" style="float:none"><button id="mode">全螢幕</button><button onclick="location.reload()">更新</button>　</span><a href="https://open-meteo.com/">Open-Meteo</a>　<span style="float:none" id="msg">正在讀取天氣…</span><span id="hint"></span></footer>
 <script>
 function el(id){return document.getElementById(id)}
 function sky(n){return n===0?'晴':n<3?'晴時多雲':n===3?'陰':n<50?'霧':n<60?'毛毛雨':n<70?'雨':n<80?'雪':n<85?'陣雨':n<90?'陣雪':'雷雨'}
@@ -21,11 +34,40 @@ var cloud='<path d="M12 31a9 9 0 0 1 0-18 12 12 0 0 1 23 2 8 8 0 0 1 0 16Z"/>'
 return '<svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="black" stroke-width="3.5" stroke-linecap="round">'+(n===0?sun:cloud+(n>=50?'<path d="M15 36l-3 7m14-7-3 7m14-7-3 7"/>':n>=45?'<path d="M8 38h32M14 44h20"/>':''))+'</svg>'
 }
 function fit(){
-var b=document.body,basis=Math.min(44,window.innerWidth*.04)
+var b=document.body,basis=Math.min(48,window.innerWidth*.045)
 b.style.fontSize=basis+'px'
-for(var i=0;i<12 && b.offsetHeight>window.innerHeight*.96;i++)b.style.fontSize=(basis*=.97)+'px'
+for(var i=0;i<35 && (b.offsetHeight>window.innerHeight*.96 || b.scrollWidth>b.clientWidth+1);i++)b.style.fontSize=(basis*=.97)+'px'
 }
 window.addEventListener('resize',fit)
+var root=document.documentElement,active=false,nativeMode=false
+function full(){return document.fullscreenElement||document.webkitFullscreenElement||document.webkitIsFullScreen}
+function displayMode(on){
+active=on
+nativeMode=!!full()
+document.body.className=on?'screen':''
+el('hint').textContent=nativeMode?'　點畫面退出':'　精簡模式・點畫面退出'
+fit()
+window.scrollTo(0,0)
+}
+function syncMode(){
+if(full())displayMode(true)
+else if(nativeMode)displayMode(false)
+}
+document.addEventListener('fullscreenchange',syncMode)
+document.addEventListener('webkitfullscreenchange',syncMode)
+function toggle(){
+var leave=document.exitFullscreen||document.webkitExitFullscreen||document.webkitCancelFullScreen
+if(full()&&leave){leave.call(document);return}
+if(active){displayMode(false);return}
+displayMode(true)
+var enter=root.requestFullscreen||root.webkitRequestFullscreen||root.webkitRequestFullScreen
+if(enter)try{
+var result=enter.call(root)
+if(result&&result.then)result.then(syncMode,syncMode)
+}catch(e){syncMode()}
+}
+el('mode').onclick=el('panel').onclick=document.querySelector('header').onclick=toggle
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&active&&!full())displayMode(false)})
 function show(data){
 var c=data.current,d=data.daily,t=c.time,s='<section>'+icon(c.weather_code)+'<strong>'+deg(c.temperature_2m)+'</strong>　<b>'+sky(c.weather_code)+'</b><br>體感 '+deg(c.apparent_temperature)+'　濕度 '+c.relative_humidity_2m+'%<br>日出 '+d.sunrise[0].slice(-5)+'　日落 '+d.sunset[0].slice(-5)+'</section><table><tr><th>日期<th>天氣<th>低溫<th>高溫<th>最高降雨率'
 for(var i=0;i<6;i++){
@@ -33,9 +75,9 @@ var v=d.precipitation_probability_max[i]
 s+='<tr><td>'+(i?'週'+'日一二三四五六'[new Date(d.time[i]+'T00:00:00Z').getUTCDay()]:'今天')+'<td>'+sky(d.weather_code[i])+'<td>'+deg(d.temperature_2m_min[i])+'<td>'+deg(d.temperature_2m_max[i])+'<td>'+(v==null?'—':v+'%')}
 el('date').innerHTML=t.slice(5,10).replace('-',' / ')
 el('panel').innerHTML=s+'</table>'
-el('msg').innerHTML='資料 '+t.slice(-5)+'　每15分更新';fit()
+el('msg').innerHTML='資料 '+t.slice(-5)+'<span style="float:none" class="rate">　每15分更新</span>';fit()
 }
-function fail(){el('msg').innerHTML='更新失敗，畫面可能已過期。請確認網路後重新整理。'}
+function fail(){el('msg').textContent='更新失敗，請檢查網路';fit()}
 function load(){
 var x=new XMLHttpRequest()
 x.open('GET','https://api.open-meteo.com/v1/forecast?latitude=24.1827&longitude=120.6867&timezone=Asia%2FTaipei&forecast_days=6&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset,precipitation_probability_max',true)
